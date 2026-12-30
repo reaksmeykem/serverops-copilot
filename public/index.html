@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServerOps Copilot — server incidents, explained by Step 5</title>
+  <meta name="description" content="Paste a server alert, log excerpt or question. Step 5 explains the root cause in plain language and gives a safe, copy-ready fix checklist.">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310151f'/%3E%3Cpath d='M8 20l4-8 4 5 3-6 5 9' fill='none' stroke='%235eead4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10151f"/><path d="M8 20l4-8 4 5 3-6 5 9" fill="none" stroke="#5eead4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <div class="brand-name">ServerOps Copilot</div>
+        <div class="brand-sub">Server incidents, explained.</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill pill-model" title="Core reasoning is powered by StepFun Step 5">⚡ Step 5</span>
+      <a class="gh-link" href="https://github.com/reaksmeykem/serverops-copilot" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel input-panel" aria-label="Incident input">
+      <div class="panel-head">
+        <h1>What broke?</h1>
+        <p>Paste an alert, a log excerpt, or just ask a question like <em>“why is my site timing out?”</em></p>
+      </div>
+
+      <label class="field-label" for="input">Alert, logs or question</label>
+      <textarea id="input" class="input" rows="12" spellcheck="false" placeholder="e.g. 2026/12/28 03:12:04 [error] 1094#1094: *8821 connect() failed (111: Connection refused) while connecting to upstream..."></textarea>
+
+      <label class="field-label" for="context">Server context <span class="opt">(optional)</span></label>
+      <input id="context" class="input input-single" type="text" placeholder="e.g. Ubuntu 24.04, nginx → Node app on 127.0.0.1:8080, MySQL, fail2ban">
+
+      <div class="row-between">
+        <div class="field-group">
+          <span class="field-label">Answer language</span>
+          <div class="segmented" role="group" aria-label="Answer language">
+            <button type="button" class="seg active" data-lang="en">English</button>
+            <button type="button" class="seg" data-lang="km">ខ្មែរ</button>
+          </div>
+        </div>
+        <button id="analyze" class="btn-primary" type="button">
+          <span class="btn-label">Diagnose with Step 5</span>
+          <span class="btn-spinner" hidden></span>
+        </button>
+      </div>
+
+      <div class="samples">
+        <span class="samples-title">Try a sample incident</span>
+        <div id="sample-list" class="sample-list"></div>
+      </div>
+      <p class="privacy-note">Logs are sent only to StepFun's Step 5 API to produce this report. Nothing is stored on the server.</p>
+    </section>
+
+    <section class="panel report-panel" aria-label="Incident report" aria-live="polite">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">🛠️</div>
+        <h2>From a cryptic alert to a safe fix</h2>
+        <ol class="steps">
+          <li><strong>Paste</strong> an alert, <code>journalctl</code>, nginx error log, or a plain question.</li>
+          <li><strong>Step 5</strong> reads it, finds the likely root cause and quotes the evidence.</li>
+          <li><strong>You get</strong> a prioritized fix checklist with copy-ready commands, risk labels and verification steps.</li>
+        </ol>
+      </div>
+
+      <div id="running" class="running" hidden>
+        <div class="running-head">
+          <span class="pulse"></span>
+          <span id="running-label">Step 5 is reading your logs…</span>
+          <span id="running-time" class="running-time"></span>
+        </div>
+        <details id="thinking-details" class="thinking" open>
+          <summary>Step 5 reasoning</summary>
+          <pre id="thinking" class="thinking-pre"></pre>
+        </details>
+        <div id="answer-preview" class="answer-preview" hidden>
+          <div class="preview-label">Drafting report…</div>
+          <pre id="answer-text" class="answer-pre"></pre>
+        </div>
+      </div>
+
+      <div id="error-box" class="error-box" hidden>
+        <strong>Couldn’t finish the diagnosis</strong>
+        <p id="error-text"></p>
+      </div>
+
+      <article id="report" class="report" hidden></article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Built for the StepFun StepUp Hackathon · Step Code + Step 5</span>
+    <span class="dot">·</span>
+    <span>ServerOps Copilot</span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
