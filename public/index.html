@@ -1,104 +1,206 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ServerOps Copilot — server incidents, explained by Step 5</title>
   <meta name="description" content="Paste a server alert, log excerpt or question. Step 5 explains the root cause in plain language and gives a safe, copy-ready fix checklist.">
+  <meta id="theme-color" name="theme-color" content="#080c12">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("serverops-theme");
+        const theme = saved === "light" || saved === "dark" ? saved : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = theme;
+        document.getElementById("theme-color").content = theme === "light" ? "#f3f6fb" : "#080c12";
+      } catch {}
+    })();
+  </script>
   <link rel="stylesheet" href="./app.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310151f'/%3E%3Cpath d='M8 20l4-8 4 5 3-6 5 9' fill='none' stroke='%235eead4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230f766e'/%3E%3Cpath d='M8 20l4-8 4 5 3-6 5 9' fill='none' stroke='%23ccfbf1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10151f"/><path d="M8 20l4-8 4 5 3-6 5 9" fill="none" stroke="#5eead4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div>
-        <div class="brand-name">ServerOps Copilot</div>
-        <div class="brand-sub">Server incidents, explained.</div>
-      </div>
-    </div>
-    <div class="topbar-right">
-      <span id="provider-status" class="pill pill-model" title="Checking StepFun connectivity…">⚡ Step 5</span>
-      <a class="gh-link" href="https://github.com/reaksmeykem/serverops-copilot" target="_blank" rel="noopener">GitHub</a>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="ServerOps Copilot home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 20l4-8 4 5 3-6 5 9" fill="none" stroke="#ccfbf1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-copy">
+        <strong>ServerOps Copilot</strong>
+        <small>Incident response, simplified.</small>
+      </span>
+    </a>
+
+    <nav class="header-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="#workspace">Diagnose</a>
+      <button class="nav-link" id="how-it-works-btn" type="button">How it works</button>
+      <a class="nav-link" href="https://github.com/reaksmeykem/serverops-copilot" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+
+    <div class="header-actions">
+      <span id="provider-status" class="status-pill is-checking" role="button" tabindex="0" aria-label="Check StepFun connectivity" aria-live="polite" title="Checking StepFun connectivity…">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="provider-status-text">Checking…</span>
+      </span>
+      <button id="how-it-works-mobile" class="icon-button mobile-how" type="button" aria-label="How it works" title="How it works">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+      </button>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch color theme" title="Switch color theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+      </button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="panel input-panel" aria-label="Incident input">
-      <div class="panel-head">
-        <h1>What broke?</h1>
-        <p>Paste an alert, a log excerpt, or just ask a question like <em>“why is my site timing out?”</em></p>
+  <main id="workspace" class="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Step 5 incident responder</div>
+        <h1 id="page-title">What happened on your server?</h1>
+        <p>Paste an alert, log excerpt, or question. Get a clear diagnosis and a safe, step-by-step fix.</p>
       </div>
+      <div class="hero-note">
+        <span class="hero-note-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        </span>
+        <div><strong>Your logs stay yours</strong><span>Sent only to StepFun for this diagnosis. Never stored.</span></div>
+      </div>
+    </section>
 
-      <label class="field-label" for="input">Alert, logs or question</label>
-      <textarea id="input" class="input" rows="12" spellcheck="false" placeholder="e.g. 2026/12/28 03:12:04 [error] 1094#1094: *8821 connect() failed (111: Connection refused) while connecting to upstream..."></textarea>
+    <div class="workspace-grid">
+      <section class="panel composer-panel" aria-label="Incident input">
+        <div class="panel-heading">
+          <span class="step-number" aria-hidden="true">01</span>
+          <div><h2>Describe the incident</h2><p>The more context, the better the diagnosis.</p></div>
+        </div>
 
-      <label class="field-label" for="context">Server context <span class="opt">(optional)</span></label>
-      <input id="context" class="input input-single" type="text" placeholder="e.g. Ubuntu 24.04, nginx → Node app on 127.0.0.1:8080, MySQL, fail2ban">
-
-      <div class="row-between">
-        <div class="field-group">
-          <span class="field-label">Answer language</span>
-          <div class="segmented" role="group" aria-label="Answer language">
-            <button type="button" class="seg active" data-lang="en">English</button>
-            <button type="button" class="seg" data-lang="km">ខ្មែរ</button>
+        <div class="field">
+          <div class="label-row">
+            <label for="input">Alert, logs or question</label>
+            <span id="char-count" class="char-count">0 / 60,000</span>
+          </div>
+          <div class="textarea-wrap">
+            <textarea id="input" class="input" rows="11" spellcheck="false" placeholder="Paste an error or alert here…&#10;&#10;e.g. connect() failed (111: Connection refused) while connecting to upstream"></textarea>
+            <div class="textarea-footer">
+              <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to diagnose</span>
+              <button id="clear-input" class="text-button" type="button">Clear</button>
+            </div>
           </div>
         </div>
-        <button id="analyze" class="btn-primary" type="button">
-          <span class="btn-label">Diagnose with Step 5</span>
-          <span class="btn-spinner" hidden></span>
-        </button>
-      </div>
 
-      <div class="samples">
-        <span class="samples-title">Try a sample incident</span>
-        <div id="sample-list" class="sample-list"></div>
-      </div>
-      <p class="privacy-note">Logs are sent only to StepFun's Step 5 API to produce this report. Nothing is stored on the server.</p>
-    </section>
-
-    <section class="panel report-panel" aria-label="Incident report" aria-live="polite">
-      <div id="empty-state" class="empty-state">
-        <div class="empty-icon" aria-hidden="true">🛠️</div>
-        <h2>From a cryptic alert to a safe fix</h2>
-        <ol class="steps">
-          <li><strong>Paste</strong> an alert, <code>journalctl</code>, nginx error log, or a plain question.</li>
-          <li><strong>Step 5</strong> reads it, finds the likely root cause and quotes the evidence.</li>
-          <li><strong>You get</strong> a prioritized fix checklist with copy-ready commands, risk labels and verification steps.</li>
-        </ol>
-      </div>
-
-      <div id="running" class="running" hidden>
-        <div class="running-head">
-          <span class="pulse"></span>
-          <span id="running-label">Step 5 is reading your logs…</span>
-          <span id="running-time" class="running-time"></span>
+        <div class="field">
+          <label for="context">Server context <span class="optional">optional</span></label>
+          <input id="context" class="input input-single" type="text" placeholder="Ubuntu 24.04 · nginx → Node on 8080 · MySQL · fail2ban">
         </div>
-        <details id="thinking-details" class="thinking" open>
-          <summary>Step 5 reasoning</summary>
-          <pre id="thinking" class="thinking-pre"></pre>
-        </details>
-        <div id="answer-preview" class="answer-preview" hidden>
-          <div class="preview-label">Drafting report…</div>
-          <pre id="answer-text" class="answer-pre"></pre>
+
+        <div class="composer-actions">
+          <div class="field compact">
+            <span class="label">Answer language</span>
+            <div class="segmented" role="group" aria-label="Answer language">
+              <button type="button" class="seg active" data-lang="en">English</button>
+              <button type="button" class="seg" data-lang="km">ខ្មែរ</button>
+            </div>
+          </div>
+          <button id="analyze" class="btn-primary" type="button">
+            <span class="btn-label">Diagnose with Step 5</span>
+            <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <span class="btn-spinner" hidden></span>
+          </button>
         </div>
-      </div>
 
-      <div id="error-box" class="error-box" hidden>
-        <strong>Couldn’t finish the diagnosis</strong>
-        <p id="error-text"></p>
-      </div>
+        <div class="samples">
+          <div class="samples-heading"><span>No logs handy?</span><strong>Try a sample</strong></div>
+          <div id="sample-list" class="sample-grid"></div>
+        </div>
 
-      <article id="report" class="report" hidden></article>
-    </section>
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          Logs are sent only to StepFun’s Step 5 API. Nothing is stored on this server.
+        </p>
+      </section>
+
+      <section class="panel report-panel" aria-label="Incident report" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-visual" aria-hidden="true">
+            <div class="mini-report">
+              <div class="mini-top"><span class="mini-dot"></span><span class="mini-dot"></span><span class="mini-dot"></span><span class="mini-label">incident-report.md</span></div>
+              <div class="mini-body">
+                <span class="mini-badge"></span>
+                <span class="mini-line wide"></span>
+                <span class="mini-line"></span>
+                <div class="mini-checks"><span>✓ Root cause found</span><span>✓ Safe first step</span></div>
+                <div class="mini-code"><span>$</span> systemctl status myapp</div>
+              </div>
+            </div>
+            <span class="visual-spark spark-one">✦</span>
+            <span class="visual-spark spark-two">✦</span>
+          </div>
+          <span class="empty-kicker">From alert to action</span>
+          <h2>Turn a cryptic error into a clear next step.</h2>
+          <p>Step 5 reads your logs like an experienced SRE — then shows its work.</p>
+          <div class="empty-steps">
+            <div><span>1</span><strong>Paste</strong><small>An alert, log excerpt or plain question.</small></div>
+            <div><span>2</span><strong>Understand</strong><small>Root cause, evidence and impact.</small></div>
+            <div><span>3</span><strong>Fix safely</strong><small>Copy-ready commands with risk labels.</small></div>
+          </div>
+        </div>
+
+        <div id="running" class="running" hidden>
+          <div class="running-head">
+            <span class="pulse" aria-hidden="true"></span>
+            <span id="running-label">Step 5 is reading your logs…</span>
+            <span id="running-time" class="running-time">0s</span>
+          </div>
+          <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
+          <div class="progress-steps" aria-hidden="true">
+            <span data-stage="read" class="active">Read logs</span>
+            <span data-stage="think">Find cause</span>
+            <span data-stage="write">Build fixes</span>
+          </div>
+          <details id="thinking-details" class="thinking" open>
+            <summary>Step 5 reasoning</summary>
+            <pre id="thinking" class="thinking-pre"></pre>
+          </details>
+          <div id="answer-preview" class="answer-preview" hidden>
+            <div class="preview-label">Drafting report…</div>
+            <pre id="answer-text" class="answer-pre"></pre>
+          </div>
+        </div>
+
+        <div id="error-box" class="error-box" hidden>
+          <span class="error-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+          </span>
+          <div><strong>Couldn’t finish the diagnosis</strong><p id="error-text"></p></div>
+        </div>
+
+        <article id="report" class="report" hidden></article>
+      </section>
+    </div>
   </main>
 
-  <footer class="footer">
-    <span>Built for the StepFun StepUp Hackathon · Step Code + Step 5</span>
-    <span class="dot">·</span>
-    <span>ServerOps Copilot</span>
+  <footer class="site-footer">
+    <span>Built for the StepFun StepUp Hackathon</span>
+    <span class="footer-dot">·</span>
+    <span>Step Code + Step 5</span>
+    <span class="footer-dot">·</span>
+    <a href="https://github.com/reaksmeykem/serverops-copilot" target="_blank" rel="noopener">Open source</a>
   </footer>
+
+  <dialog id="how-dialog" class="how-dialog">
+    <div class="dialog-head">
+      <div><span class="eyebrow">How it works</span><h2>From panic to a plan.</h2></div>
+      <button id="close-how" class="icon-button" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="dialog-steps">
+      <div><span>01</span><h3>Describe what broke</h3><p>Paste an alert, a log excerpt, or ask a question. Add server context if you know it.</p></div>
+      <div><span>02</span><h3>Step 5 investigates</h3><p>The model finds the likely root cause, quotes your evidence, and explains the impact.</p></div>
+      <div><span>03</span><h3>You get a safe checklist</h3><p>Read-only diagnostics come first. Every command has a risk label and a verification step.</p></div>
+    </div>
+    <div class="dialog-note">Nothing is stored. Logs are sent only to StepFun’s API to generate the report.</div>
+  </dialog>
 
   <script type="module" src="./app.js"></script>
 </body>

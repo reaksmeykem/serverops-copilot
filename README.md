@@ -47,6 +47,7 @@ Every diagnosis is a streamed chat completion to the StepFun OpenAI-compatible A
 
 - Zero npm dependencies — Node.js 20+ (built and tested on Node 22) and a StepFun API key are all you need.
 - 4 built-in sample incidents (nginx 502, fail2ban SSH lockout, disk full, service crash loop) to demo without hunting for logs.
+- Responsive dark/light interface with a persistent theme, live progress, sample incidents and mobile-friendly reports.
 - Streaming report with severity, confidence bar, evidence cards, risk-badged fix cards and per-fix copy buttons.
 - Markdown report export.
 - English and Khmer answers.
