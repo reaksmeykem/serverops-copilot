@@ -57,6 +57,20 @@ test("parseReport rejects non-reports", () => {
   assert.equal(ok.title, sampleReport.title);
 });
 
+test("parseReport rejects placeholder titles and non-verbatim evidence", () => {
+  const badTitle = { ...sampleReport, title: "..." };
+  assert.equal(parseReport(JSON.stringify(badTitle)), null);
+  const badEvidence = { ...sampleReport, evidence: [{ quote: "this line was never in the input", explanation: "invented" }] };
+  const parsed = parseReport(JSON.stringify(badEvidence), "real log line: connection refused");
+  assert.ok(parsed);
+  assert.deepEqual(parsed.evidence, []);
+});
+
+test("parseReport rejects reports whose first fix is not read-only", () => {
+  const unsafeFirst = { ...sampleReport, fixes: [{ ...sampleReport.fixes[0], risk: "dangerous" }, sampleReport.fixes[1]] };
+  assert.equal(parseReport(JSON.stringify(unsafeFirst)), null);
+});
+
 test("buildReportMarkdown includes every section", () => {
   const md = buildReportMarkdown(sampleReport, { model: "step-5", createdAt: "2026-12-30T00:00:00.000Z" });
   assert.match(md, /# Backend down behind nginx/);

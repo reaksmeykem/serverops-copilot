@@ -73,6 +73,7 @@ body {
   border: 1px solid var(--border);
 }
 .pill-model { color: var(--accent); background: rgba(94, 234, 212, 0.08); border-color: rgba(94, 234, 212, 0.35); }
+.pill-error { color: #ff9aab; background: rgba(251, 113, 133, 0.10); border-color: rgba(251, 113, 133, 0.45); }
 .gh-link { color: var(--muted); text-decoration: none; font-size: 13.5px; }
 .gh-link:hover { color: var(--text); }
 

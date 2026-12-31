@@ -18,14 +18,31 @@ const REPORT = {
 let upstream;
 let upstreamMode = "ok";
 let lastUpstreamBody = null;
+let upstreamCalls = [];
+let truncateRemaining = 0;
 
 function startUpstream() {
   return new Promise((resolve) => {
     upstream = http.createServer((req, res) => {
+      if (req.method === "GET" && req.url === "/v1/models") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ data: [{ id: "step-5" }, { id: "step-3.7-flash" }] }));
+        return;
+      }
       let body = "";
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         lastUpstreamBody = JSON.parse(body);
+        upstreamCalls.push(lastUpstreamBody);
+        if (truncateRemaining > 0) {
+          truncateRemaining--;
+          res.writeHead(200, { "Content-Type": "text/event-stream" });
+          res.write(`data: ${JSON.stringify({ model: "step-5", choices: [{ delta: { reasoning_content: "Thinking too long about the port..." }, finish_reason: "length" }] })}\n\n`);
+          res.write(`data: ${JSON.stringify({ model: "step-5", choices: [], usage: { total_tokens: 16000 } })}\n\n`);
+          res.write("data: [DONE]\n\n");
+          res.end();
+          return;
+        }
         if (upstreamMode === "quota") {
           res.writeHead(402, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: { message: "You exceeded your current quota", type: "quota_exceeded" } }));
@@ -58,9 +75,11 @@ let base;
 before(async () => {
   const upPort = await startUpstream();
   process.env.SERVEROPS_NO_LISTEN = "1";
+  process.env.TELEGRAM_POLLING = "0";
   process.env.STEPFUN_API_KEY = "test-key";
   process.env.STEPFUN_BASE_URL = `http://127.0.0.1:${upPort}/v1`;
   process.env.STEPFUN_MODEL = "step-5";
+  process.env.STEPFUN_REASONING_EFFORT = "medium";
   process.env.RATE_LIMIT = "100";
   const mod = await import("../server.mjs");
   app = mod.server;
@@ -80,6 +99,17 @@ test("health endpoint reports model and key state", async () => {
   assert.equal(j.ok, true);
   assert.equal(j.model, "step-5");
   assert.equal(j.hasKey, true);
+});
+
+test("provider-check reports StepFun reachability and model availability", async () => {
+  const res = await fetch(`${base}/api/provider-check`);
+  const j = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(j.ok, true);
+  assert.equal(j.model, "step-5");
+  assert.equal(j.modelAvailable, true);
+  assert.equal(j.models, 2);
+  assert.equal(typeof j.latencyMs, "number");
 });
 
 test("serves the UI and blocks path traversal", async () => {
@@ -148,4 +178,39 @@ test("provider quota errors surface as a friendly 402", async () => {
   const j = await res.json();
   assert.match(j.error, /quota/i);
   upstreamMode = "ok";
+});
+
+test("retries once with low reasoning effort when Step 5 burns its output tokens on reasoning", async () => {
+  upstreamMode = "ok";
+  upstreamCalls = [];
+  truncateRemaining = 1;
+  const res = await fetch(`${base}/api/diagnose`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ input: "myapp EADDRINUSE 127.0.0.1:3000 restart counter 184" }),
+  });
+  assert.equal(res.status, 200);
+  const j = await res.json();
+  assert.equal(j.report.title, REPORT.title);
+  assert.equal(upstreamCalls.length, 2);
+  assert.equal(upstreamCalls[0].reasoning_effort, "medium");
+  assert.equal(upstreamCalls[1].reasoning_effort, "low");
+  assert.ok(upstreamCalls[1].max_tokens >= 24000);
+});
+
+test("streaming retry emits a reset event before the second attempt", async () => {
+  upstreamMode = "ok";
+  upstreamCalls = [];
+  truncateRemaining = 1;
+  const res = await fetch(`${base}/api/diagnose`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ input: "myapp crash loop on port 3000" }),
+  });
+  const text = await res.text();
+  const events = text.split("\n\n").map((f) => f.trim()).filter((f) => f.startsWith("data:")).map((f) => JSON.parse(f.slice(5).trim()));
+  const types = events.map((e) => e.type);
+  assert.ok(types.includes("reset"));
+  assert.ok(types.includes("report"));
+  assert.equal(upstreamCalls.length, 2);
 });

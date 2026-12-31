@@ -3,10 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { streamDiagnosis, providerConfig, ProviderError } from "./lib/stepfun.mjs";
+import { providerConfig, ProviderError } from "./lib/stepfun.mjs";
+import { runDiagnosis } from "./lib/diagnose.mjs";
 import { parseReport } from "./lib/report.mjs";
 import { buildReportMarkdown, MAX_INPUT_CHARS } from "./lib/prompt.mjs";
 import { SAMPLES } from "./lib/samples.mjs";
+import { startTelegramBot } from "./lib/telegram.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, "public");
@@ -103,6 +105,17 @@ function serveStatic(req, res, urlPath) {
   });
 }
 
+
+function parseFailureMessage(result) {
+  if (result.finishReason === "length") {
+    return "Step 5 ran out of output tokens before finishing the report. Raise STEPFUN_MAX_TOKENS or lower STEPFUN_REASONING_EFFORT, or shorten the log excerpt.";
+  }
+  if (!result.content && result.reasoning) {
+    return "Step 5 spent its whole answer on reasoning and produced no JSON report. Lower STEPFUN_REASONING_EFFORT or raise STEPFUN_MAX_TOKENS.";
+  }
+  return "Step 5 returned an answer that could not be parsed as an incident report. Try again.";
+}
+
 function sseWrite(res, obj) {
   res.write(`data: ${JSON.stringify(obj)}\n\n`);
 }
@@ -133,16 +146,12 @@ async function handleDiagnose(req, res) {
     createdAt: new Date().toISOString(),
     language,
   };
+  const params = { input, context, language };
 
   if (!wantStream) {
     try {
-      let result = { content: "", reasoning: "", usage: null, model: config.model };
-      const gen = streamDiagnosis({ input, context, language }, config);
-      let step = await gen.next();
-      while (!step.done) step = await gen.next();
-      result = step.value;
-      const report = parseReport(result.content);
-      if (!report) return sendJson(res, 502, { error: "Step 5 returned an answer that could not be parsed as an incident report. Try again.", raw: result.content.slice(0, 2000) });
+      const { result, report } = await runDiagnosis(params, config);
+      if (!report) return sendJson(res, 502, { error: parseFailureMessage(result), raw: result.content.slice(0, 2000) });
       const out = { report, meta: { ...meta, model: result.model || meta.model, usage: result.usage }, markdown: buildReportMarkdown(report, { ...meta, model: result.model || meta.model }) };
       return sendJson(res, 200, out);
     } catch (err) {
@@ -161,26 +170,15 @@ async function handleDiagnose(req, res) {
   let closed = false;
   req.on("close", () => { closed = true; });
   try {
-    let result = { content: "", reasoning: "", usage: null, model: config.model };
-    const gen = streamDiagnosis({ input, context, language }, config);
-    let step = await gen.next();
-    let sentContent = 0;
-    while (!step.done) {
-      const ev = step.value;
-      if (!closed && ev && ev.text) {
-        if (ev.type === "reasoning") sseWrite(res, { type: "reasoning", text: ev.text });
-        else {
-          sentContent += ev.text.length;
-          sseWrite(res, { type: "content", text: ev.text });
-        }
-      }
-      step = await gen.next();
-    }
-    result = step.value;
+    const { result, report } = await runDiagnosis(params, config, (ev) => {
+      if (closed) return;
+      if (ev.type === "reasoning") sseWrite(res, { type: "reasoning", text: ev.text });
+      else if (ev.type === "content") sseWrite(res, { type: "content", text: ev.text });
+      else if (ev.type === "reset") sseWrite(res, { type: "reset", attempt: ev.attempt });
+    });
     if (closed) return;
-    const report = parseReport(result.content);
     if (!report) {
-      sseWrite(res, { type: "error", message: "Step 5 returned an answer that could not be parsed as an incident report. Try again." });
+      sseWrite(res, { type: "error", message: parseFailureMessage(result) });
       res.end();
       return;
     }
@@ -201,7 +199,31 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     if (req.method === "GET" && url.pathname === "/api/health") {
       const config = providerConfig();
-      return sendJson(res, 200, { ok: true, model: config.model, provider: config.baseUrl, hasKey: Boolean(config.apiKey) });
+      return sendJson(res, 200, { ok: true, model: config.model, provider: config.baseUrl, hasKey: Boolean(config.apiKey), reasoningEffort: config.reasoningEffort, jsonSchema: config.jsonSchema, telegram: Boolean(telegramBot) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/provider-check") {
+      const config = providerConfig();
+      if (!config.apiKey) return sendJson(res, 200, { ok: false, model: config.model, error: "No API key configured" });
+      const started = Date.now();
+      try {
+        const upstream = await fetch(`${config.baseUrl}/models`, {
+          headers: { Authorization: `Bearer ${config.apiKey}` },
+          signal: AbortSignal.timeout(10000),
+        });
+        const body = await upstream.json().catch(() => ({}));
+        const models = Array.isArray(body.data) ? body.data.map((m) => m.id).filter(Boolean) : [];
+        return sendJson(res, 200, {
+          ok: upstream.ok,
+          status: upstream.status,
+          model: config.model,
+          modelAvailable: models.includes(config.model),
+          models: models.length,
+          latencyMs: Date.now() - started,
+          error: upstream.ok ? null : body?.error?.message || `StepFun returned HTTP ${upstream.status}`,
+        });
+      } catch (err) {
+        return sendJson(res, 200, { ok: false, model: config.model, latencyMs: Date.now() - started, error: err.message });
+      }
     }
     if (req.method === "GET" && url.pathname === "/api/samples") {
       return sendJson(res, 200, { samples: SAMPLES.map((s) => ({ id: s.id, label: s.label })) });
@@ -223,11 +245,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+let telegramBot = null;
 if (process.env.SERVEROPS_NO_LISTEN !== "1") {
   server.listen(PORT, HOST, () => {
     const config = providerConfig();
     console.log(`ServerOps Copilot listening on http://${HOST}:${PORT}`);
-    console.log(`Model: ${config.model} · Provider: ${config.baseUrl} · Key: ${config.apiKey ? "set" : "MISSING"}`);
+    console.log(`Model: ${config.model} · Provider: ${config.baseUrl} · Key: ${config.apiKey ? "set" : "MISSING"} · reasoning=${config.reasoningEffort || "default"} · jsonSchema=${config.jsonSchema ? "on" : "off"}`);
+    if (process.env.TELEGRAM_POLLING !== "0" && process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
+      telegramBot = startTelegramBot();
+      if (telegramBot) console.log("Telegram bot polling enabled (answers only the owner chat)");
+    }
   });
 }
 

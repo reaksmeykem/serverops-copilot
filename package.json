@@ -9,7 +9,9 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test",
-    "demo": "node scripts/demo.mjs"
+    "test": "node --test test/report.test.mjs test/server.test.mjs test/telegram.test.mjs test/telegram-bot.test.mjs",
+    "demo": "node scripts/live-check.mjs nginx-502",
+    "live": "node scripts/live-check.mjs",
+    "eval": "node scripts/eval.mjs"
   }
 }

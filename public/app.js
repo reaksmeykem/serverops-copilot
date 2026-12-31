@@ -82,6 +82,28 @@ async function loadSamples() {
   } catch {}
 }
 
+async function checkProvider() {
+  const pill = document.getElementById("provider-status");
+  if (!pill) return;
+  try {
+    const res = await fetch("api/provider-check");
+    const data = await res.json();
+    if (data.ok && data.modelAvailable) {
+      pill.textContent = "⚡ Step 5 ready";
+      pill.title = `StepFun reachable · ${data.models} models · ${data.latencyMs} ms`;
+      pill.classList.remove("pill-error");
+    } else {
+      pill.textContent = "⚡ StepFun issue";
+      pill.title = data.error || `StepFun HTTP ${data.status}`;
+      pill.classList.add("pill-error");
+    }
+  } catch (err) {
+    pill.textContent = "⚡ StepFun issue";
+    pill.title = err.message;
+    pill.classList.add("pill-error");
+  }
+}
+
 function resetView() {
   emptyState.hidden = false;
   reportEl.hidden = true;
@@ -307,6 +329,11 @@ async function analyze() {
           }
           if (ev.type === "stage") {
             runningLabel.textContent = "Connected to Step 5…";
+          } else if (ev.type === "reset") {
+            runningLabel.textContent = "Step 5 is double-checking its answer…";
+            thinkingEl.textContent = "";
+            answerText.textContent = "";
+            answerPreview.hidden = true;
           } else if (ev.type === "reasoning") {
             runningLabel.textContent = "Step 5 is thinking through the logs…";
             thinkingEl.textContent += ev.text;
@@ -339,3 +366,4 @@ inputEl.addEventListener("keydown", (e) => {
 });
 
 loadSamples();
+checkProvider();
